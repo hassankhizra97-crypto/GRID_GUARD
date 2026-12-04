@@ -8,7 +8,8 @@ enum SortCriterion {
     SORT_BY_PRIORITY_SCORE,
     SORT_BY_SEVERITY,
     SORT_BY_POPULATION,
-    SORT_BY_OUTAGE_DURATION
+    SORT_BY_OUTAGE_DURATION,
+    SORT_BY_FAULT_ID
 };
 
 enum SortAlgorithm {

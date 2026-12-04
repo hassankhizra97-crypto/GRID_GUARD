@@ -6,6 +6,7 @@ std::string Sorting::getCriterionName(SortCriterion criterion) {
         case SORT_BY_SEVERITY:        return "Severity Level";
         case SORT_BY_POPULATION:      return "Population Affected";
         case SORT_BY_OUTAGE_DURATION: return "Outage Duration";
+        case SORT_BY_FAULT_ID:        return "Fault ID";
         default:                      return "Unknown";
     }
 }
@@ -30,6 +31,10 @@ bool Sorting::compare(const Fault& a, const Fault& b, SortCriterion criterion, b
         case SORT_BY_OUTAGE_DURATION:
             valA = static_cast<double>(a.outageDuration);
             valB = static_cast<double>(b.outageDuration);
+            break;
+        case SORT_BY_FAULT_ID:
+            valA = static_cast<double>(a.faultId);
+            valB = static_cast<double>(b.faultId);
             break;
     }
 

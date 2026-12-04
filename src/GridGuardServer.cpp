@@ -74,6 +74,27 @@ std::string GridGuardServer::extractBody(const std::string& request) {
     return request.substr(headerEnd + 4);
 }
 
+std::string GridGuardServer::getQueryParam(const std::string& path, const std::string& key) {
+    size_t q = path.find('?');
+    if (q == std::string::npos) return "";
+    std::string query = path.substr(q + 1);
+    size_t start = 0;
+    while (start < query.size()) {
+        size_t amp = query.find('&', start);
+        if (amp == std::string::npos) amp = query.size();
+        std::string pair = query.substr(start, amp - start);
+        size_t eq = pair.find('=');
+        if (eq != std::string::npos) {
+            std::string k = pair.substr(0, eq);
+            if (k == key) {
+                return pair.substr(eq + 1);
+            }
+        }
+        start = amp + 1;
+    }
+    return "";
+}
+
 int GridGuardServer::parseIntParam(const std::string& body, const std::string& key) {
     // Simple JSON key parser: "key":value
     std::string searchKey = "\"" + key + "\"";
@@ -194,11 +215,53 @@ std::string GridGuardServer::handleRequest(const std::string& request) {
 }
 
 std::string GridGuardServer::routeGet(const std::string& path) {
-    if (path == "/api/health") {
+    std::string basePath = path;
+    size_t qPos = basePath.find('?');
+    if (qPos != std::string::npos) {
+        basePath = basePath.substr(0, qPos);
+    }
+
+    if (basePath == "/api/health") {
         return makeJsonResponse(200, "{\"status\":\"ok\",\"service\":\"GridGuard C++ Backend\"}");
     }
-    if (path == "/api/network-state") {
+    if (basePath == "/api/network-state") {
         std::string json = sim_.exportNetworkStateJSON();
+        return makeJsonResponse(200, json);
+    }
+    if (basePath == "/api/sort-faults") {
+        std::string algoParam = getQueryParam(path, "algo");
+        std::string critParam = getQueryParam(path, "criterion");
+        std::string ascParam  = getQueryParam(path, "asc");
+
+        SortAlgorithm algo = ALGO_QUICK_SORT;
+        if (algoParam == "1" || algoParam == "bubble")         algo = ALGO_BUBBLE_SORT;
+        else if (algoParam == "2" || algoParam == "selection") algo = ALGO_SELECTION_SORT;
+        else if (algoParam == "3" || algoParam == "insertion") algo = ALGO_INSERTION_SORT;
+        else if (algoParam == "4" || algoParam == "quick")     algo = ALGO_QUICK_SORT;
+        else if (algoParam == "5" || algoParam == "merge")     algo = ALGO_MERGE_SORT;
+
+        SortCriterion crit = SORT_BY_PRIORITY_SCORE;
+        if (critParam == "severity")           crit = SORT_BY_SEVERITY;
+        else if (critParam == "population")    crit = SORT_BY_POPULATION;
+        else if (critParam == "duration")      crit = SORT_BY_OUTAGE_DURATION;
+        else if (critParam == "faultId")       crit = SORT_BY_FAULT_ID;
+
+        bool ascending = (ascParam == "true" || ascParam == "1");
+        std::string json = sim_.exportSortedFaultsJSON(algo, crit, ascending);
+        return makeJsonResponse(200, json);
+    }
+    if (basePath == "/api/search-fault") {
+        std::string idParam = getQueryParam(path, "id");
+        int targetId = -1;
+        try {
+            if (!idParam.empty()) targetId = std::stoi(idParam);
+        } catch (...) {
+            targetId = -1;
+        }
+        if (targetId < 0) {
+            return makeJsonResponse(400, "{\"error\":\"Valid numeric Fault id parameter required\"}");
+        }
+        std::string json = sim_.exportSearchFaultJSON(targetId);
         return makeJsonResponse(200, json);
     }
 

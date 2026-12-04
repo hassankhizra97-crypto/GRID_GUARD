@@ -36,6 +36,7 @@ private:
     std::string routePost(const std::string& path, const std::string& body);
     std::string extractPath(const std::string& request);
     std::string extractBody(const std::string& request);
+    std::string getQueryParam(const std::string& path, const std::string& key);
     int parseIntParam(const std::string& body, const std::string& key);
     std::string makeJsonResponse(int statusCode, const std::string& body);
     std::string makeTextResponse(int statusCode, const std::string& body);

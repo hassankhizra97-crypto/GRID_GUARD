@@ -12,6 +12,14 @@
 // Binary Search: O(log n) - requires SORTED data
 // ============================================================
 
+struct SearchComparisonResult {
+    int linearIndex;
+    int linearSteps;
+    int binaryIndex;
+    int binarySteps;
+    bool found;
+};
+
 class SearchAlgorithms {
 public:
     // ============================================================
@@ -110,33 +118,33 @@ public:
     }
 
     // ============================================================
-    // DEMONSTRATION: Display search comparison
-    // Shows linear vs binary search performance
+    // COMPARISON HELPER: Run both Linear & Binary Search and record step counts
     // ============================================================
-    static void demonstrateSearchComparison(const Fault arr[], int n, int targetFaultId) {
-        std::cout << "\n--- Search Algorithm Comparison ---\n";
-        std::cout << "Target Fault ID: " << targetFaultId << "\n";
-        std::cout << "Array size: " << n << " fault records\n\n";
+    static SearchComparisonResult compareSearches(const Fault arr[], int n, int targetFaultId) {
+        SearchComparisonResult res;
+        res.linearIndex = -1;
+        res.linearSteps = 0;
+        res.binaryIndex = -1;
+        res.binarySteps = 0;
+        res.found = false;
 
-        // Linear Search
-        int linearSteps = 0;
-        int linearResult = -1;
+        if (n <= 0) {
+            return res;
+        }
+
+        // Linear Search on unsorted input
         for (int i = 0; i < n; ++i) {
-            linearSteps++;
+            res.linearSteps++;
             if (arr[i].faultId == targetFaultId) {
-                linearResult = i;
+                res.linearIndex = i;
+                res.found = true;
                 break;
             }
         }
-        std::cout << "LINEAR SEARCH: Examined " << linearSteps << " element(s). ";
-        if (linearResult != -1) std::cout << "Found at index " << linearResult << ".\n";
-        else std::cout << "Not found.\n";
 
-        // Binary Search (requires sorted array by faultId)
-        // Create sorted copy
+        // Binary Search requires array sorted by faultId ascending
         Fault* sorted = new Fault[n];
         for (int i = 0; i < n; ++i) sorted[i] = arr[i];
-        // Simple insertion sort by faultId for demo
         for (int i = 1; i < n; ++i) {
             Fault key = sorted[i];
             int j = i - 1;
@@ -147,22 +155,45 @@ public:
             sorted[j + 1] = key;
         }
 
-        int binarySteps = 0;
-        int low = 0, high = n - 1, binaryResult = -1;
+        int low = 0, high = n - 1;
         while (low <= high) {
-            binarySteps++;
+            res.binarySteps++;
             int mid = low + (high - low) / 2;
-            if (sorted[mid].faultId == targetFaultId) { binaryResult = mid; break; }
-            else if (sorted[mid].faultId < targetFaultId) low = mid + 1;
-            else high = mid - 1;
+            if (sorted[mid].faultId == targetFaultId) {
+                res.binaryIndex = mid;
+                res.found = true;
+                break;
+            } else if (sorted[mid].faultId < targetFaultId) {
+                low = mid + 1;
+            } else {
+                high = mid - 1;
+            }
         }
-        std::cout << "BINARY SEARCH: Examined " << binarySteps << " element(s). ";
-        if (binaryResult != -1) std::cout << "Found at index " << binaryResult << " (sorted).\n";
-        else std::cout << "Not found.\n";
-        std::cout << "Efficiency gain: Binary search used "
-                  << linearSteps - binarySteps << " fewer comparisons.\n";
 
         delete[] sorted;
+        return res;
+    }
+
+    // ============================================================
+    // DEMONSTRATION: Display search comparison
+    // Shows linear vs binary search performance
+    // ============================================================
+    static void demonstrateSearchComparison(const Fault arr[], int n, int targetFaultId) {
+        std::cout << "\n--- Search Algorithm Comparison ---\n";
+        std::cout << "Target Fault ID: " << targetFaultId << "\n";
+        std::cout << "Array size: " << n << " fault records\n\n";
+
+        SearchComparisonResult res = compareSearches(arr, n, targetFaultId);
+
+        std::cout << "LINEAR SEARCH: Examined " << res.linearSteps << " element(s). ";
+        if (res.linearIndex != -1) std::cout << "Found at index " << res.linearIndex << ".\n";
+        else std::cout << "Not found.\n";
+
+        std::cout << "BINARY SEARCH: Examined " << res.binarySteps << " element(s). ";
+        if (res.binaryIndex != -1) std::cout << "Found at index " << res.binaryIndex << " (sorted).\n";
+        else std::cout << "Not found.\n";
+        std::cout << "Efficiency gain: Binary search used "
+                  << res.linearSteps - res.binarySteps << " fewer comparisons.\n";
     }
 };
 
