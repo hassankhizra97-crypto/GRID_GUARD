@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AlertTriangle,
   Search,
@@ -10,9 +10,18 @@ import {
   Clock,
   ShieldAlert,
   ArrowUpDown,
+  Cpu,
 } from 'lucide-react';
-import { Fault, PowerLineEdge, LocationNode } from '../types';
+import {
+  Fault,
+  PowerLineEdge,
+  LocationNode,
+  SortAlgorithmId,
+  SortCriterionKey,
+  BackendSearchResponse,
+} from '../types';
 import { StatusBadge } from '../components/StatusBadge';
+import { api } from '../services/api';
 
 interface FaultManagementPageProps {
   faults: Fault[];
@@ -34,8 +43,52 @@ export const FaultManagementPage: React.FC<FaultManagementPageProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [severityFilter, setSeverityFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [sortField, setSortField] = useState<'priorityScore' | 'severity' | 'population' | 'faultId'>('priorityScore');
+  const [sortField, setSortField] = useState<SortCriterionKey>('priorityScore');
   const [sortAsc, setSortAsc] = useState<boolean>(false);
+  const [sortAlgorithm, setSortAlgorithm] = useState<SortAlgorithmId>('quick');
+  const [sortedFaults, setSortedFaults] = useState<Fault[]>(faults);
+  const [sortMeta, setSortMeta] = useState<{ engine: string; algorithm: string; criterion: string }>({
+    engine: 'C++ Manual DSA Engine (Sorting.cpp)',
+    algorithm: 'Quick Sort',
+    criterion: 'Priority Score',
+  });
+  const [searchDsaResult, setSearchDsaResult] = useState<BackendSearchResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.sortFaults(sortField, sortAsc, sortAlgorithm).then((res) => {
+      if (!active) return;
+      setSortedFaults(res.faults);
+      setSortMeta({
+        engine: res.engine,
+        algorithm: res.algorithm,
+        criterion: res.criterion,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [faults, sortField, sortAsc, sortAlgorithm]);
+
+  useEffect(() => {
+    const trimmed = searchTerm.trim().replace(/^#/, '');
+    if (!/^\d+$/.test(trimmed)) {
+      setSearchDsaResult(null);
+      return;
+    }
+    const targetId = parseInt(trimmed, 10);
+    if (isNaN(targetId)) {
+      setSearchDsaResult(null);
+      return;
+    }
+    let active = true;
+    api.searchFaultByIdDSA(targetId).then((res) => {
+      if (active) setSearchDsaResult(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [searchTerm, faults]);
 
   const getLocationName = (id: number) => {
     return locations.find((l) => l.id === id)?.name || `Node ${id}`;
@@ -52,10 +105,12 @@ export const FaultManagementPage: React.FC<FaultManagementPageProps> = ({
     return line ? line.toLocationId : 1;
   };
 
-  // Filter & Sort
-  const filteredFaults = faults.filter((f) => {
+  const normalizeStatus = (status: string) => status.replace(/\s+/g, '_');
+
+  // Filter while preserving the C++ backend sorted order
+  const filteredFaults = sortedFaults.filter((f) => {
     const matchesSearch =
-      f.faultId.toString().includes(searchTerm) ||
+      f.faultId.toString().includes(searchTerm.replace(/^#/, '')) ||
       f.powerLineId.toString().includes(searchTerm) ||
       getLineDescription(f.powerLineId).toLowerCase().includes(searchTerm.toLowerCase());
 
@@ -63,21 +118,12 @@ export const FaultManagementPage: React.FC<FaultManagementPageProps> = ({
       severityFilter === 'ALL' || f.severity.toString() === severityFilter;
 
     const matchesStatus =
-      statusFilter === 'ALL' || f.status === statusFilter;
+      statusFilter === 'ALL' || normalizeStatus(f.status) === statusFilter;
 
     return matchesSearch && matchesSeverity && matchesStatus;
   });
 
-  filteredFaults.sort((a, b) => {
-    let diff = 0;
-    if (sortField === 'priorityScore') diff = a.priorityScore - b.priorityScore;
-    else if (sortField === 'severity') diff = a.severity - b.severity;
-    else if (sortField === 'population') diff = a.populationAffected - b.populationAffected;
-    else if (sortField === 'faultId') diff = a.faultId - b.faultId;
-    return sortAsc ? diff : -diff;
-  });
-
-  const toggleSort = (field: 'priorityScore' | 'severity' | 'population' | 'faultId') => {
+  const toggleSort = (field: SortCriterionKey) => {
     if (sortField === field) {
       setSortAsc(!sortAsc);
     } else {
@@ -158,6 +204,22 @@ export const FaultManagementPage: React.FC<FaultManagementPageProps> = ({
               <option value="REPAIRED">Repaired</option>
             </select>
           </div>
+
+          {/* C++ Sorting Algorithm Selector */}
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-[#94A3B8] font-medium">Algorithm:</span>
+            <select
+              value={sortAlgorithm}
+              onChange={(e) => setSortAlgorithm(e.target.value as SortAlgorithmId)}
+              className="px-2.5 py-1.5 bg-[#0B1120] border border-[#26344A] rounded-lg text-xs text-[#F1F5F9] focus:outline-none focus:border-blue-500"
+            >
+              <option value="quick">Quick Sort — O(n log n)</option>
+              <option value="merge">Merge Sort — O(n log n)</option>
+              <option value="insertion">Insertion Sort — O(n²)</option>
+              <option value="selection">Selection Sort — O(n²)</option>
+              <option value="bubble">Bubble Sort — O(n²)</option>
+            </select>
+          </div>
         </div>
 
         {/* Action Button */}
@@ -168,6 +230,36 @@ export const FaultManagementPage: React.FC<FaultManagementPageProps> = ({
           <Plus className="w-4 h-4" />
           <span>Simulate Failure</span>
         </button>
+      </div>
+
+      {/* Live C++ DSA Execution Telemetry Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-[#101A2B] border border-[#26344A] text-xs">
+        <div className="flex items-center gap-2 text-[#94A3B8]">
+          <Cpu className="w-4 h-4 text-blue-400 shrink-0" />
+          <span>
+            Sorted by{' '}
+            <span className="text-blue-400 font-semibold">{sortMeta.engine}</span>
+            {' — '}
+            <span className="text-[#F1F5F9] font-semibold">{sortMeta.algorithm}</span>
+            {' by '}
+            <span className="text-amber-400 font-semibold">{sortMeta.criterion}</span>
+            {' '}({sortAsc ? 'ASC' : 'DESC'})
+          </span>
+        </div>
+
+        {searchDsaResult && (
+          <div className="flex items-center gap-2 text-[#94A3B8]">
+            <span className="text-emerald-400 font-semibold">{searchDsaResult.engine}:</span>
+            <span>
+              Fault #{searchDsaResult.targetFaultId}{' '}
+              <strong className={searchDsaResult.found ? 'text-emerald-400' : 'text-red-400'}>
+                {searchDsaResult.found ? 'FOUND' : 'NOT FOUND'}
+              </strong>
+              {' | '}Linear: <strong className="text-white">{searchDsaResult.linearSteps}</strong> cmp
+              {' | '}Binary (sorted): <strong className="text-white">{searchDsaResult.binarySteps}</strong> cmp
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Fault Data Table */}
@@ -205,7 +297,15 @@ export const FaultManagementPage: React.FC<FaultManagementPageProps> = ({
                   </div>
                 </th>
                 <th className="py-3 px-4">Critical Fac.</th>
-                <th className="py-3 px-4">Duration</th>
+                <th
+                  onClick={() => toggleSort('duration')}
+                  className="py-3 px-4 cursor-pointer hover:text-white transition-colors"
+                >
+                  <div className="flex items-center gap-1">
+                    <span>Duration</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
                 <th
                   onClick={() => toggleSort('priorityScore')}
                   className="py-3 px-4 cursor-pointer hover:text-white transition-colors text-amber-400"
@@ -261,11 +361,11 @@ export const FaultManagementPage: React.FC<FaultManagementPageProps> = ({
                   </td>
                   <td className="py-3.5 px-4">
                     <StatusBadge
-                      status={fault.status}
+                      status={normalizeStatus(fault.status)}
                       type={
                         fault.status === 'REPAIRED'
                           ? 'operational'
-                          : fault.status === 'IN_PROGRESS'
+                          : normalizeStatus(fault.status) === 'IN_PROGRESS'
                           ? 'info'
                           : 'critical'
                       }

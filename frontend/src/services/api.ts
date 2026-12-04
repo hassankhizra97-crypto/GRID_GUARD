@@ -5,6 +5,10 @@ import {
   IncidentEvent,
   DijkstraRoute,
   SimulationStats,
+  SortAlgorithmId,
+  SortCriterionKey,
+  BackendSortResponse,
+  BackendSearchResponse,
 } from '../types';
 import {
   INITIAL_LOCATIONS,
@@ -528,6 +532,129 @@ class GridGuardApiService {
     });
 
     return { success: true, message: `Line #${lineId} restored to service.` };
+  }
+
+  public async sortFaults(
+    criterion: SortCriterionKey,
+    ascending: boolean,
+    algorithm: SortAlgorithmId = 'quick'
+  ): Promise<BackendSortResponse> {
+    if (this.isLiveBackend) {
+      try {
+        const params = new URLSearchParams({
+          algo: algorithm,
+          criterion,
+          asc: ascending ? 'true' : 'false',
+        });
+        const res = await fetch(`${this.apiBaseUrl}/sort-faults?${params.toString()}`);
+        if (res.ok) {
+          return await res.json();
+        }
+      } catch {
+        this.isLiveBackend = false;
+      }
+    }
+
+    // Fallback when C++ backend is offline
+    const algoNames: Record<SortAlgorithmId, string> = {
+      bubble: 'Bubble Sort',
+      selection: 'Selection Sort',
+      insertion: 'Insertion Sort',
+      quick: 'Quick Sort',
+      merge: 'Merge Sort',
+    };
+    const critNames: Record<SortCriterionKey, string> = {
+      priorityScore: 'Priority Score',
+      severity: 'Severity Level',
+      population: 'Population Affected',
+      duration: 'Outage Duration',
+      faultId: 'Fault ID',
+    };
+
+    const copy = [...this.faults];
+    copy.sort((a, b) => {
+      let valA = 0;
+      let valB = 0;
+      if (criterion === 'priorityScore') {
+        valA = a.priorityScore;
+        valB = b.priorityScore;
+      } else if (criterion === 'severity') {
+        valA = a.severity;
+        valB = b.severity;
+      } else if (criterion === 'population') {
+        valA = a.populationAffected;
+        valB = b.populationAffected;
+      } else if (criterion === 'duration') {
+        valA = a.outageDuration;
+        valB = b.outageDuration;
+      } else {
+        valA = a.faultId;
+        valB = b.faultId;
+      }
+      return ascending ? valA - valB : valB - valA;
+    });
+
+    return {
+      algorithm: algoNames[algorithm],
+      criterion: critNames[criterion],
+      ascending,
+      engine: 'Synced Local Fallback (JS)',
+      faults: copy,
+    };
+  }
+
+  public async searchFaultByIdDSA(targetFaultId: number): Promise<BackendSearchResponse> {
+    if (this.isLiveBackend) {
+      try {
+        const res = await fetch(`${this.apiBaseUrl}/search-fault?id=${encodeURIComponent(targetFaultId)}`);
+        if (res.ok) {
+          return await res.json();
+        }
+      } catch {
+        this.isLiveBackend = false;
+      }
+    }
+
+    // Local fallback mirroring linear vs binary search step counting
+    let linearSteps = 0;
+    let linearIndex = -1;
+    for (let i = 0; i < this.faults.length; i++) {
+      linearSteps++;
+      if (this.faults[i].faultId === targetFaultId) {
+        linearIndex = i;
+        break;
+      }
+    }
+
+    const sorted = [...this.faults].sort((a, b) => a.faultId - b.faultId);
+    let binarySteps = 0;
+    let binaryIndex = -1;
+    let low = 0;
+    let high = sorted.length - 1;
+    while (low <= high) {
+      binarySteps++;
+      const mid = Math.floor(low + (high - low) / 2);
+      if (sorted[mid].faultId === targetFaultId) {
+        binaryIndex = mid;
+        break;
+      } else if (sorted[mid].faultId < targetFaultId) {
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+
+    return {
+      targetFaultId,
+      found: linearIndex !== -1,
+      totalFaults: this.faults.length,
+      linearSteps,
+      binarySteps,
+      linearIndex,
+      binaryIndex,
+      engine: 'Synced Local Fallback (JS)',
+      fault: linearIndex !== -1 ? this.faults[linearIndex] : null,
+    };
   }
 
   public resetSimulation() {

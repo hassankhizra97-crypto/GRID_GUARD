@@ -804,34 +804,21 @@ bool Simulation::findRepairCrewRoute(int targetLocationId) const {
     return true;
 }
 
-void Simulation::sortAndDisplayFaults(SortCriterion criterion, bool ascending) {
-    sortAndDisplayFaultsAlgo(ALGO_QUICK_SORT, criterion, ascending);
-}
-
-void Simulation::sortAndDisplayFaultsAlgo(SortAlgorithm algorithm, SortCriterion criterion, bool ascending) {
+int Simulation::collectFaultsArray(Fault*& outArr) const {
     int totalFaults = nextFaultId - 101;
-    if (totalFaults <= 0) {
-        std::cout << "[INFO] No faults recorded yet to sort.\n";
-        return;
-    }
-
-    // Collect faults into dynamic array for sorting
-    Fault* arr = new Fault[totalFaults];
+    outArr = new Fault[totalFaults > 0 ? totalFaults : 1];
     int count = 0;
     for (int id = 101; id < nextFaultId; ++id) {
         Fault f;
         if (faultTable.search(id, f)) {
-            arr[count++] = f;
+            outArr[count++] = f;
         }
     }
+    return count;
+}
 
-    if (count == 0) {
-        std::cout << "[INFO] No active faults found.\n";
-        delete[] arr;
-        return;
-    }
-
-    // Select a hand-written algorithm; no STL sorting is used here.
+void Simulation::runFaultSort(Fault arr[], int count, SortAlgorithm algorithm, SortCriterion criterion, bool ascending) {
+    if (count <= 1) return;
     switch (algorithm) {
         case ALGO_BUBBLE_SORT:
             Sorting::bubbleSort(arr, count, criterion, ascending);
@@ -850,6 +837,31 @@ void Simulation::sortAndDisplayFaultsAlgo(SortAlgorithm algorithm, SortCriterion
             Sorting::quickSort(arr, 0, count - 1, criterion, ascending);
             break;
     }
+}
+
+void Simulation::sortAndDisplayFaults(SortCriterion criterion, bool ascending) {
+    sortAndDisplayFaultsAlgo(ALGO_QUICK_SORT, criterion, ascending);
+}
+
+void Simulation::sortAndDisplayFaultsAlgo(SortAlgorithm algorithm, SortCriterion criterion, bool ascending) {
+    int totalFaults = nextFaultId - 101;
+    if (totalFaults <= 0) {
+        std::cout << "[INFO] No faults recorded yet to sort.\n";
+        return;
+    }
+
+    // Collect faults into dynamic array for sorting
+    Fault* arr = nullptr;
+    int count = collectFaultsArray(arr);
+
+    if (count == 0) {
+        std::cout << "[INFO] No active faults found.\n";
+        delete[] arr;
+        return;
+    }
+
+    // Select a hand-written algorithm; no STL sorting is used here.
+    runFaultSort(arr, count, algorithm, criterion, ascending);
 
     std::cout << "\n========================================================================================\n";
     std::cout << "       " << Sorting::getSortAlgorithmName(algorithm) << " - SORTED FAULT RECORDS BY: "
@@ -885,13 +897,8 @@ void Simulation::sortAndDisplayFaultsAlgo(SortAlgorithm algorithm, SortCriterion
 }
 
 void Simulation::demonstrateLinearSearch(int targetFaultId) const {
-    int count = nextFaultId - 101;
-    Fault* faults = new Fault[count > 0 ? count : 1];
-    int used = 0;
-    for (int id = 101; id < nextFaultId; ++id) {
-        Fault fault;
-        if (faultTable.search(id, fault)) faults[used++] = fault;
-    }
+    Fault* faults = nullptr;
+    int used = collectFaultsArray(faults);
     int index = SearchAlgorithms::linearSearchFaultById(faults, used, targetFaultId);
     std::cout << "Linear search: Fault #" << targetFaultId
               << (index >= 0 ? " found at array index " : " was not found")
@@ -900,13 +907,8 @@ void Simulation::demonstrateLinearSearch(int targetFaultId) const {
 }
 
 void Simulation::demonstrateBinarySearch(int targetFaultId) const {
-    int count = nextFaultId - 101;
-    Fault* faults = new Fault[count > 0 ? count : 1];
-    int used = 0;
-    for (int id = 101; id < nextFaultId; ++id) {
-        Fault fault;
-        if (faultTable.search(id, fault)) faults[used++] = fault;
-    }
+    Fault* faults = nullptr;
+    int used = collectFaultsArray(faults);
     // Fault IDs are generated in increasing order, but insertion sort makes the
     // binary-search precondition explicit if storage order ever changes.
     for (int i = 1; i < used; ++i) {
@@ -926,13 +928,8 @@ void Simulation::demonstrateBinarySearch(int targetFaultId) const {
 }
 
 void Simulation::demonstrateSearchComparison(int targetFaultId) const {
-    int count = nextFaultId - 101;
-    Fault* faults = new Fault[count > 0 ? count : 1];
-    int used = 0;
-    for (int id = 101; id < nextFaultId; ++id) {
-        Fault fault;
-        if (faultTable.search(id, fault)) faults[used++] = fault;
-    }
+    Fault* faults = nullptr;
+    int used = collectFaultsArray(faults);
     SearchAlgorithms::demonstrateSearchComparison(faults, used, targetFaultId);
     delete[] faults;
 }
@@ -1135,6 +1132,56 @@ std::string Simulation::exportFaultsJSON() const {
         oss << toJsonFault(f);
     });
     oss << "]";
+    return oss.str();
+}
+
+std::string Simulation::exportSortedFaultsJSON(SortAlgorithm algorithm, SortCriterion criterion, bool ascending) const {
+    Fault* arr = nullptr;
+    int count = collectFaultsArray(arr);
+
+    runFaultSort(arr, count, algorithm, criterion, ascending);
+
+    std::ostringstream oss;
+    oss << "{";
+    oss << "\"algorithm\":\"" << jsonEscape(Sorting::getSortAlgorithmName(static_cast<int>(algorithm))) << "\",";
+    oss << "\"criterion\":\"" << jsonEscape(Sorting::getCriterionName(criterion)) << "\",";
+    oss << "\"ascending\":" << (ascending ? "true" : "false") << ",";
+    oss << "\"engine\":\"C++ Manual DSA Engine (Sorting.cpp)\",";
+    oss << "\"faults\":[";
+    for (int i = 0; i < count; ++i) {
+        if (i > 0) oss << ",";
+        oss << toJsonFault(arr[i]);
+    }
+    oss << "]}";
+
+    delete[] arr;
+    return oss.str();
+}
+
+std::string Simulation::exportSearchFaultJSON(int targetFaultId) const {
+    Fault* faults = nullptr;
+    int count = collectFaultsArray(faults);
+
+    SearchComparisonResult res = SearchAlgorithms::compareSearches(faults, count, targetFaultId);
+
+    std::ostringstream oss;
+    oss << "{";
+    oss << "\"targetFaultId\":" << targetFaultId << ",";
+    oss << "\"found\":" << (res.found ? "true" : "false") << ",";
+    oss << "\"totalFaults\":" << count << ",";
+    oss << "\"linearSteps\":" << res.linearSteps << ",";
+    oss << "\"binarySteps\":" << res.binarySteps << ",";
+    oss << "\"linearIndex\":" << res.linearIndex << ",";
+    oss << "\"binaryIndex\":" << res.binaryIndex << ",";
+    oss << "\"engine\":\"C++ Manual DSA Engine (SearchAlgorithms.h)\",";
+    if (res.found && res.linearIndex >= 0 && res.linearIndex < count) {
+        oss << "\"fault\":" << toJsonFault(faults[res.linearIndex]);
+    } else {
+        oss << "\"fault\":null";
+    }
+    oss << "}";
+
+    delete[] faults;
     return oss.str();
 }
 

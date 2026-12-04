@@ -11,6 +11,30 @@ export type CriticalityLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export type FaultStatus = 'PENDING' | 'IN_PROGRESS' | 'REPAIRED';
 
+export type SortAlgorithmId = 'bubble' | 'selection' | 'insertion' | 'quick' | 'merge';
+
+export type SortCriterionKey = 'priorityScore' | 'severity' | 'population' | 'duration' | 'faultId';
+
+export interface BackendSortResponse {
+  algorithm: string;
+  criterion: string;
+  ascending: boolean;
+  engine: string;
+  faults: Fault[];
+}
+
+export interface BackendSearchResponse {
+  targetFaultId: number;
+  found: boolean;
+  totalFaults: number;
+  linearSteps: number;
+  binarySteps: number;
+  linearIndex: number;
+  binaryIndex: number;
+  engine: string;
+  fault: Fault | null;
+}
+
 export type EventType =
   | 'FAILURE_DETECTED'
   | 'FAULT_REGISTERED'

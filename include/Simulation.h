@@ -37,6 +37,8 @@ private:
     // Helper functions
     std::string getCurrentTimeStr() const;
     void logEvent(const std::string& desc, int faultId, const std::string& eventType);
+    int collectFaultsArray(Fault*& outArr) const;
+    static void runFaultSort(Fault arr[], int count, SortAlgorithm algorithm, SortCriterion criterion, bool ascending);
 
 public:
     Simulation();
@@ -118,6 +120,8 @@ public:
     std::string exportLocationsJSON() const;
     std::string exportPowerLinesJSON() const;
     std::string exportFaultsJSON() const;
+    std::string exportSortedFaultsJSON(SortAlgorithm algorithm, SortCriterion criterion, bool ascending = false) const;
+    std::string exportSearchFaultJSON(int targetFaultId) const;
     std::string exportIncidentHistoryJSON() const;
     std::string exportNetworkStateJSON() const;
     std::string exportStatsJSON() const;
