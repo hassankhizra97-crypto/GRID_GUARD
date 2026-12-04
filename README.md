@@ -1,269 +1,288 @@
 # GridGuard: Intelligent Karachi Power Grid Fault Detection & Restoration Simulator
 
-[![C++](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=flat&logo=c%2B%2B)](https://en.cppreference.com/)
+[![C++17](https://img.shields.io/badge/Backend-C%2B%2B17%20%7C%20Winsock2-00599C?style=flat&logo=c%2B%2B)](https://en.cppreference.com/)
 [![React](https://img.shields.io/badge/Frontend-React%2018%20%7C%20TypeScript-61DAFB?style=flat&logo=react)](https://reactjs.org/)
 [![Vite](https://img.shields.io/badge/Bundler-Vite%205-646CFF?style=flat&logo=vite)](https://vitejs.dev/)
 [![TailwindCSS](https://img.shields.io/badge/UI-Tailwind%20CSS-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Leaflet](https://img.shields.io/badge/Mapping-Leaflet%20%7C%20OpenStreetMap-199900?style=flat&logo=leaflet)](https://leafletjs.com/)
-[![Tests](https://img.shields.io/badge/Tests-14%2F14%20Passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/DSA%20Tests-14%2F14%20Passing-22C55E)](tests/test_suite.cpp)
 
-**GridGuard** is an academic-grade, full-stack power grid simulation platform engineered in **modern C++** and **TypeScript/React**. It models the municipal electricity distribution and road transit infrastructure of **Karachi, Pakistan**, across 44 verified geographical locations and 61 transmission lines.
+**GridGuard (Karachi Edition)** is a full-stack electricity distribution fault detection, triage, and crew-restoration simulator built with a **manual Data Structures & Algorithms (DSA) C++17 backend** and a **React + TypeScript operations dashboard**.
 
-The platform simulates power line tripping and physical faults, dynamically analyzes grid connectivity using a **custom Breadth-First Search (BFS)**, prioritizes emergency restoration work orders via a **custom binary Max-Heap**, calculates shortest transit routes for repair crews across Karachi's arterial corridors via **Dijkstra's algorithm**, and supports reversible simulation operations using **custom LIFO stacks**.
+It models **Karachi, Pakistan** across **44 verified geographical locations**, **61 simulated transmission lines**, and an interconnected arterial road network. Every core data structure and algorithm in the C++ engine is handcrafted from scratch using raw pointers, linked nodes, and dynamically resized arrays—without relying on STL containers (`std::vector`, `std::queue`, `std::stack`, `std::priority_queue`, `std::map`, or `std::sort`).
+
+---
+
+## Table of Contents
+
+1. [Key Features](#1-key-features)
+2. [Karachi Grid Topology](#2-karachi-grid-topology)
+3. [Custom Data Structures & Algorithms](#3-custom-data-structures--algorithms)
+4. [Full-Stack Architecture](#4-full-stack-architecture)
+5. [Project Structure](#5-project-structure)
+6. [Getting Started & Running](#6-getting-started--running)
+7. [Dashboard Pages & Console Menu](#7-dashboard-pages--console-menu)
+8. [REST API Reference](#8-rest-api-reference)
+9. [Automated Verification Tests](#9-automated-verification-tests)
+10. [Documentation](#10-documentation)
 
 ---
 
 ## 1. Key Features
 
-- **Geographical Karachi Topology:** Real coordinates for 44 municipal locations:
-  - 4 Supply Hubs (PECHS, Manghopir, Bin Qasim, Korangi Creek)
-  - 4 Major Substations (Saddar, Gulshan, Clifton, Federal B)
-  - 8 Major Hospitals (JPMC, Aga Khan Hospital, Indus Hospital, Civil Hospital, Liaquat National, South City, SIUT, Abbasi Shaheed)
-  - 7 Universities (FAST-NUCES, NED, UoK, IBA, Habib University, DUHS Ojha, Bahria University)
-  - 14 Residential Neighborhoods (Gulshan-e-Iqbal, DHA, Clifton, North Nazimabad, PECHS, Malir, etc.)
-  - 7 Commercial and Industrial Hubs (S.I.T.E., Korangi Industrial, Port Qasim, Tariq Road, etc.)
-- **Interactive Dark Map UI:** Leaflet-powered dark-theme Karachi map showing live line operational statuses, pulsing offline nodes, interactive fault triggering, and inspection modal popups.
-- **Zero-STL Algorithmic Core:** Every foundational data structure is manually implemented using raw pointers, dynamic arrays, and linked nodes — no `std::vector`, `std::queue`, `std::stack`, `std::map`, `std::priority_queue`, or `std::sort` in core algorithmic paths.
-- **Dynamic Outage Impact Analysis:** Quantifies direct civilian impact (affected population count) and flags critical facilities (hospitals, universities) isolated from supply hubs.
-- **Objective Repair Triage Scoring:** Calculates triage priority scores incorporating severity, estimated duration, isolated population, and facility criticality multipliers.
-- **Emergency Dispatch Navigation:** Evaluates optimal crew routing from dispatch depots to fault locations using Dijkstra's shortest-path algorithm across the Karachi road network.
-- **Reversible Simulation Ledger:** LIFO operation undo stack paired with a bidirectional Doubly Linked List incident history ledger.
-- **Dual Execution Architecture:** Seamlessly operates as a standalone C++ terminal application or as a full-stack platform with a live C++ Winsock REST API backend and React dashboard.
+* **Real Karachi Geo-Model:** Simulates 44 real municipal facilities and neighborhoods with actual latitude/longitude coordinates, realistic population weights, and mixed redundant loops + single radial feeders.
+* **Zero-STL Algorithmic Engine:** Custom implementations of `Graph`, `RoadNetwork`, `CircularQueue`, `ArrayStack`, `MaxHeap`, `HashTable`, `DoublyLinkedList`, `CustomVector`, 5 sorting algorithms, and 2 search algorithms.
+* **Live Grid Connectivity Analysis (BFS & DFS):** Detects which facilities lose power immediately after any line fails, distinguishing isolated outages from lines protected by redundant feeds.
+* **Emergency Triage Priority Scoring (Max-Heap):** Automatically ranks outages so hospitals and high-impact sectors get repaired first:
+  $$\text{Priority Score} = (\text{Severity} \times 10) + (\text{Critical Facilities Affected} \times 20) + \frac{\text{Population Affected}}{100} + (\text{Outage Duration} \times 2)$$
+* **Optimal Dispatch Routing (Dijkstra):** Computes minimum travel-time routes along Karachi road arteries (Shahrah-e-Faisal, University Road, Korangi Road, Lyari Expressway corridors, etc.).
+* **Reversible Simulation & Audit Ledger:** Every failure and restoration pushes an inverse checkpoint onto a custom LIFO `ArrayStack` for instant Undo, while recording chronological events in a `DoublyLinkedList`.
+* **Full-Stack Web Dashboard + Console CLI:** Run as a full-stack web application (`GridGuardServer.exe` + React/Leaflet dark-mode operations UI with live C++ sorting/search endpoints) or as a standalone interactive C++ terminal simulator.
 
 ---
 
-## 2. Custom Data Structures & Algorithms
+## 2. Karachi Grid Topology
 
-Every core DSA component was built manually for university laboratory compliance:
-
-| Data Structure | Implementation Details | Role in GridGuard | Complexity |
-|:---|:---|:---|:---:|
-| **Graph** | Adjacency List (`AdjEdgeNode*`) | Models electrical transmission lines & road corridors | $O(V + E)$ |
-| **Queue** | Singly Linked List (`front`, `rear`) | Powers Breadth-First Search (BFS) reachability | $O(1)$ ops |
-| **Circular Queue** | Fixed/dynamic array with modulo wrap | Array-based FIFO alternative for task pipelines | $O(1)$ ops |
-| **Max-Heap** | Binary Heap (`heapifyUp`, `heapifyDown`) | Priority Queue for emergency repair triage | $O(\log n)$ |
-| **Hash Table** | Separate Chaining (bucket linked lists) | $O(1)$ average lookup for locations and faults | $O(1)$ avg |
-| **Doubly Linked List** | Bidirectional (`prev`, `next`) | Chronological and reverse incident event ledger | $O(1)$ insert |
-| **Stack** | Singly Linked List LIFO | Enables undoing state-changing actions | $O(1)$ ops |
-| **Array Stack** | Dynamic array with $2\times$ resizing | Contiguous LIFO stack with minimal pointer overhead | $O(1)$ amortized |
-| **Custom Vector** | Geometric doubling dynamic array | Replaces `std::vector` for dynamic storage | $O(1)$ amortized |
-
-### Algorithms
-- **Breadth-First Search (BFS):** Evaluates grid connectivity starting from the Central Supply Hub to partition Karachi into powered vs. isolated sectors.
-- **Dijkstra's Shortest Path:** Computes quickest travel times across the Karachi arterial road network for repair crew dispatch.
-- **Sorting Algorithms:** QuickSort, MergeSort, BubbleSort, SelectionSort, and InsertionSort for customizable work order ordering.
-- **Search Algorithms:** LinearSearch and BinarySearch for rapid entity lookups.
+| Category | Count | Examples |
+| :--- | :---: | :--- |
+| **Simulated Supply Hubs** | 4 | Central (PECHS / Shahrah-e-Faisal), West (SITE), East (Malir), South (Clifton) |
+| **Simulated Substations** | 4 | Saddar, Gulshan-e-Iqbal, Korangi, North Nazimabad |
+| **Hospitals** | 8 | JPMC, Aga Khan University Hospital, Indus Hospital, Civil Hospital, Liaquat National, South City, SIUT, Abbasi Shaheed |
+| **Universities** | 7 | FAST-NUCES, NED University, University of Karachi (KU), IBA, Habib University, Dow University (Ojha), Bahria University |
+| **Residential Sectors** | 14 | Gulshan-e-Iqbal, Gulistan-e-Jauhar, North Nazimabad, FB Area, Clifton, DHA, Saddar, Malir, Korangi, Landhi, PECHS, Nazimabad, Lyari, Shah Faisal |
+| **Commercial & Industrial** | 7 | Saddar Commercial, Tariq Road, Clifton Commercial, Korangi Industrial (KIA), SITE, Landhi Industrial (LIA), Port Qasim |
+| **Total** | **44** | Connected by **61 power lines** and a weighted **Karachi road network** |
 
 ---
 
-## 3. Technology Stack
+## 3. Custom Data Structures & Algorithms
 
-### Backend
-- **Language:** C++17
-- **Networking:** Winsock2 (`ws2_32`) for HTTP REST server
-- **Architecture:** Object-Oriented Simulation Engine with custom memory management
-- **Build Systems:** MinGW GCC / Clang / MSVC, GNU Make, CMake
+| Component | Implementation | Role in GridGuard | Time Complexity |
+| :--- | :--- | :--- | :---: |
+| **Graph** ([Graph.h](include/Graph.h), [Graph.cpp](src/Graph.cpp)) | Manual adjacency list (`AdjEdgeNode*`) + `CustomVector<PowerLine>` | Power distribution topology & operational line toggles | $O(V + E)$ traversal |
+| **Road Network** ([RoadNetwork.h](include/RoadNetwork.h), [RoadNetwork.cpp](src/RoadNetwork.cpp)) | Weighted adjacency list (`RoadEdgeNode*`) | Ground travel-time corridors for repair trucks | $O(V^2 + E)$ Dijkstra |
+| **Circular Queue** ([CircularQueue.h](include/CircularQueue.h)) | Contiguous array with modulo wraparound | Powers BFS reachability analysis in `Graph::runBFS` | $O(1)$ enqueue/dequeue |
+| **Max-Heap** ([MaxHeap.h](include/MaxHeap.h)) | Dynamic binary heap (`heapifyUp`, `heapifyDown`) | Prioritizes emergency repairs by triage score | $O(\log n)$ insert/extract |
+| **Hash Table** ([HashTable.h](include/HashTable.h)) | Separate chaining (`HashNode**` buckets + djb2/modulo hash) | Fast record storage and lookup for locations & faults | $O(1)$ avg lookup |
+| **Doubly Linked List** ([DoublyLinkedList.h](include/DoublyLinkedList.h)) | Bidirectional `DNode` (`prev`, `next`) | Forward & reverse chronological incident log | $O(1)$ append, $O(n)$ scan |
+| **Array Stack** ([ArrayStack.h](include/ArrayStack.h)) | Contiguous dynamic array stack ($2\times$ resize) | LIFO undo history (`UndoAction`) | $O(1)$ amortized push/pop |
+| **Custom Vector** ([CustomVector.h](include/CustomVector.h)) | Dynamic resizing array with Rule-of-Three memory management | Replaces `std::vector` for power lines, BFS/DFS, and routes | $O(1)$ amortized append |
+| **Sorting Suite** ([Sorting.h](include/Sorting.h), [Sorting.cpp](src/Sorting.cpp)) | Bubble, Selection, Insertion, Quick, and Merge Sort | Sorts fault records by Priority, Severity, Population, Duration, or ID | $O(n^2)$ / $O(n \log n)$ |
+| **Search Suite** ([SearchAlgorithms.h](include/SearchAlgorithms.h)) | Linear Search & Binary Search + step counter | Compares $O(n)$ unsorted scan vs. $O(\log n)$ sorted search | $O(n)$ / $O(\log n)$ |
 
-### Frontend
-- **Framework:** React 18 with TypeScript
-- **Tooling:** Vite 5
-- **Styling:** Tailwind CSS (custom dark electricity operations palette)
-- **Mapping:** Leaflet & React-Leaflet with OpenStreetMap tiles and custom dark filters
-- **Data Visualization:** Recharts (pie/donut distribution and activity bar charts)
-- **Icons:** Lucide React
+> **Note:** [Queue.h](include/Queue.h) and [Stack.h](include/Stack.h) also contain manual singly-linked list implementations retained for reference (`Stack.h` defines `UndoAction`), while active simulation paths use `CircularQueue` and `ArrayStack`.
 
 ---
 
-## 4. Architecture Overview
+## 4. Full-Stack Architecture
 
 ```
-                      +----------------------------------+
-                      |         Web Browser              |
-                      |   http://localhost:5173 (Dev)    |
-                      |   http://localhost:8081 (Prod)   |
-                      +-----------------+----------------+
-                                        |
-                 +----------------------+----------------------+
-                 | (Dev Mode Proxy)                            | (Production Direct)
-                 v                                             v
-      +---------------------+                       +---------------------+
-      |   Vite Dev Server   |                       |   C++ HTTP Server   |
-      |   localhost:5173    |                       |   localhost:8081    |
-      |   /api -> Proxy ----+---------------------> |  (GridGuardServer)  |
-      +---------------------+                       +----------+----------+
-                                                               |
-                                        +----------------------+----------------------+
-                                        |                      |                      |
-                                        v                      v                      v
-                                 +--------------+       +--------------+       +--------------+
-                                 |  Graph (BFS) |       |  Max-Heap    |       |   Dijkstra   |
-                                 | Connectivity |       | Triage Queue |       | Road Routing |
-                                 +--------------+       +--------------+       +--------------+
++-------------------------------------------------------------------------+
+|                    Browser (React 18 + TypeScript)                      |
+|         http://localhost:5173 (Dev)  |  http://localhost:8081 (Prod)    |
++------------------------------------+------------------------------------+
+                                     |
+         +---------------------------+---------------------------+
+         | Dev Mode: Vite Proxy (/api -> :8081)                  | Prod Mode: Direct Same-Origin
+         v                                                       v
++-------------------------------------------------------------------------+
+|              C++ HTTP Backend — GridGuardServer (Port 8081)             |
+|                   [src/server_main.cpp + GridGuardServer.cpp]           |
+|                                                                         |
+|  GET  /api/health            GET  /api/network-state                    |
+|  GET  /api/sort-faults       GET  /api/search-fault                     |
+|  POST /api/simulate-failure  POST /api/process-repair  POST /api/undo   |
+|  GET  /* (serves frontend/dist/ in single-port production mode)         |
++------------------------------------+------------------------------------+
+                                     |
+                                     v
++-------------------------------------------------------------------------+
+|                 Simulation Engine [src/Simulation.cpp]                  |
+|      (Also runnable standalone via Console CLI: main.cpp)               |
++--------------------+-------------------------------+--------------------+
+                     |                               |
+                     v                               v
+     Graph / BFS / DFS / Dijkstra        MaxHeap / HashTable / UndoStack
+     CustomVector<T> / CircularQueue     Sorting (5x) / SearchAlgorithms
 ```
+
+* **Live Backend Mode (`LIVE_CPP`):** All failures, repairs, undo actions, fault sorting (`Sorting.cpp`), and fault ID search comparisons (`SearchAlgorithms.h`) execute directly inside the C++ backend and stream JSON to the dashboard.
+* **Offline Fallback (`SYNCED_LOCAL`):** If the C++ server is stopped, `frontend/src/services/api.ts` falls back to a synchronized TypeScript simulation mirror and indicates the active engine in the sidebar and telemetry bar.
 
 ---
 
 ## 5. Project Structure
 
 ```
-gridguard/
-├── bin/                       # Output directory for compiled binaries (git-ignored)
-├── docs/                      # Architectural & verification documentation
-│   ├── DSA_Explanation.md     # Detailed architectural overview of manual DSA
-│   ├── MANUAL_DSA_IMPLEMENTATIONS.md # Reference manual for custom data structures
-│   └── Test_Cases.md          # Formal verification test specifications
-├── frontend/                  # React + TypeScript dashboard
-│   ├── src/
-│   │   ├── components/        # KarachiMap, Sidebar, Header, Modals, Panels
-│   │   ├── pages/             # Overview, PowerNetwork, Faults, Repairs, History
-│   │   ├── services/          # REST API connector & synchronized state mirror
-│   │   ├── data/              # 44 Karachi locations, 61 lines, road corridors
-│   │   └── types/             # TypeScript domain definitions
-│   ├── index.html
-│   ├── package.json
-│   ├── tailwind.config.js
-│   └── vite.config.ts
-├── include/                   # C++ Header files (custom DSA classes & interfaces)
-├── src/                       # C++ Source implementations
-│   ├── Graph.cpp              # Adjacency list & BFS
-│   ├── RoadNetwork.cpp        # Dijkstra road routing
-│   ├── Simulation.cpp         # Main simulation & triage orchestrator
-│   ├── Sorting.cpp            # 5 manual sorting algorithms
-│   ├── GridGuardServer.cpp    # HTTP REST & static file server
-│   └── server_main.cpp        # Backend server entry point
+dsa-project/
+├── include/                    # C++ headers (custom DSA classes, models, server, Simulation)
+├── src/                        # C++ implementations
+│   ├── Graph.cpp               # Adjacency-list grid graph, BFS, recursive DFS
+│   ├── RoadNetwork.cpp         # Karachi arterial road graph & Dijkstra shortest path
+│   ├── Sorting.cpp             # Bubble, Selection, Insertion, Quick, and Merge Sort
+│   ├── Simulation.cpp          # Core simulation engine, triage, & JSON serializers
+│   ├── GridGuardServer.cpp     # Winsock2 HTTP REST API & static file server
+│   └── server_main.cpp         # Backend server entry point
 ├── tests/
-│   └── test_suite.cpp         # 14-test verification harness
-├── CMakeLists.txt             # CMake configuration
-├── Makefile                   # GNU Make build targets
-├── HOW_TO_RUN.md              # Detailed execution guide
-├── start-dev.bat              # One-click launcher (backend + frontend dev)
-├── build-production.bat       # Full production compiler & bundler
-└── main.cpp                   # Interactive console simulation entry point
+│   └── test_suite.cpp          # 14 automated verification tests
+├── frontend/                   # React 18 + TypeScript + Tailwind + Leaflet dashboard
+│   ├── src/
+│   │   ├── components/         # KarachiMap, Sidebar, Header, Modals, NetworkInspectorPanel
+│   │   ├── pages/              # Overview, PowerNetwork, FaultManagement, RepairScheduling, History, Settings
+│   │   ├── services/api.ts     # Backend REST client + synchronized local fallback
+│   │   ├── data/initialData.ts # Karachi coordinates, lines, and road definitions
+│   │   └── types/index.ts      # TypeScript interfaces
+│   ├── package.json
+│   └── vite.config.ts          # Dev proxy (/api -> localhost:8081)
+├── docs/                       # DSA architecture & test documentation
+│   ├── DSA_Explanation.md
+│   ├── MANUAL_DSA_IMPLEMENTATIONS.md
+│   └── Test_Cases.md
+├── main.cpp                    # Standalone C++ console application (Menu Options 1–24)
+├── Makefile                    # Targets: all, dev, server, console, test, clean
+├── CMakeLists.txt              # CMake configuration
+├── compile.bat                 # Compiles GridGuard.exe & test_suite.exe
+├── start-dev.bat               # One-click launcher for full-stack development
+├── build-production.bat        # Builds C++ server + React production bundle
+└── HOW_TO_RUN.md               # Detailed setup & troubleshooting guide
 ```
 
 ---
 
-## 6. Prerequisites
+## 6. Getting Started & Running
 
-Ensure the following tools are installed and accessible in your system `PATH`:
-
-| Tool | Recommended Version | Download Link |
-|:---|:---|:---|
-| **g++ / MinGW-w64** | GCC 9.0+ (with C++17 support) | [MinGW-w64](https://www.mingw-w64.org/) / [MSYS2](https://www.msys2.org/) |
-| **Node.js** | v18.0+ | [NodeJS.org](https://nodejs.org/) |
-| **npm** | v9.0+ (bundled with Node.js) | — |
+### Prerequisites
+* **C++ Compiler:** `g++` (MinGW-w64 / GCC 9+ with C++17 support and Winsock2 `-lws2_32` on Windows)
+* **Node.js:** v18.0+ and **npm** v9.0+
 
 ---
 
-## 7. How to Run
+### Mode 1: One-Click Full-Stack Development (Recommended)
 
-### Option A — One-Click Development Mode (Recommended)
-
-Double-click `start-dev.bat` or run:
-
+From the repository root, run:
 ```bat
 start-dev.bat
 ```
+This compiles `bin/GridGuardServer.exe`, installs frontend packages if needed, starts the C++ backend on **http://localhost:8081**, and starts Vite on **http://localhost:5173**.
 
-This script will:
-1. Compile the C++ backend server into `bin/GridGuardServer.exe`.
-2. Install frontend dependencies automatically if not present.
-3. Launch the C++ backend on `http://localhost:8081`.
-4. Launch the Vite development server on `http://localhost:5173`.
-
-Open your browser at **`http://localhost:5173`**.
+Open **http://localhost:5173** in your browser.
 
 ---
 
-### Option B — Manual Step-by-Step (Two Terminals)
+### Mode 2: Manual Two-Terminal Setup
 
-**Terminal 1 (Backend):**
+**Terminal 1 — C++ Backend Server:**
 ```powershell
-# Compile and run the C++ server
+if (-not (Test-Path bin)) { New-Item -ItemType Directory bin }
 g++ -std=c++17 -O2 -Wall -Iinclude src/Graph.cpp src/RoadNetwork.cpp src/Simulation.cpp src/Sorting.cpp src/GridGuardServer.cpp src/server_main.cpp -o bin/GridGuardServer.exe -lws2_32
-bin\GridGuardServer.exe
+.\bin\GridGuardServer.exe
 ```
 
-**Terminal 2 (Frontend):**
+**Terminal 2 — React Frontend:**
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
-
-Navigate to **`http://localhost:5173`**.
+Open **http://localhost:5173**.
 
 ---
 
-### Option C — Production Single-Port Deployment
+### Mode 3: Single-Port Production Deployment
 
-To compile the C++ binary and bundle the React frontend into static assets served on a single port (`8081`):
-
+Compile the C++ server and bundle React static assets into `frontend/dist/`:
 ```bat
 build-production.bat
 bin\GridGuardServer.exe
 ```
-
-Open **`http://localhost:8081`**. The C++ server will serve both the React web application and all `/api/*` endpoints.
+Open **http://localhost:8081** — the C++ server serves both the React dashboard and all `/api/*` endpoints from one port.
 
 ---
 
-### Option D — Standalone C++ Terminal Simulation
+### Mode 4: Standalone C++ Console Application
 
-To run the interactive CLI version without the web dashboard:
-
+Run the full 24-option DSA simulator in the terminal without the web UI:
 ```powershell
-make console
-# OR compile manually:
+if (-not (Test-Path bin)) { New-Item -ItemType Directory bin }
 g++ -std=c++17 -O2 -Wall -Iinclude main.cpp src/Graph.cpp src/RoadNetwork.cpp src/Simulation.cpp src/Sorting.cpp -o bin/GridGuard.exe
-bin\GridGuard.exe
+.\bin\GridGuard.exe
 ```
+*(Or run `.\compile.bat` / `make console`.)*
 
 ---
 
-## 8. Verification & Tests
+## 7. Dashboard Pages & Console Menu
 
-GridGuard includes an automated verification harness covering all 14 core operational and algorithmic requirements:
+### Web Dashboard Pages
+* **Overview:** Live grid health score, KPI cards, Network Health Distribution donut chart, and incident activity timeline.
+* **Karachi Map:** Interactive dark-mode Leaflet map with live line status, pulsing disconnected nodes, one-click failure simulation, and Dijkstra route overlays.
+* **Power Network:** Visual node-edge topology inspector (`@xyflow/react`) for toggling and inspecting lines.
+* **Fault Management:** Displays registered faults sorted live by your C++ `Sorting.cpp` engine (choose **Quick**, **Merge**, **Insertion**, **Selection**, or **Bubble Sort** and click any column header), plus live C++ `SearchAlgorithms.h` Linear vs. Binary step diagnostics when searching by Fault ID.
+* **Repair Scheduling:** Inspects the priority triage queue and dispatches repair crews along shortest Dijkstra routes.
+* **Incident History:** Chronological audit ledger with Undo support.
+* **Settings:** System diagnostics and simulation reset controls.
 
-```powershell
-make test
-# OR compile and run manually:
-g++ -std=c++17 -O2 -Wall -Iinclude tests/test_suite.cpp src/Graph.cpp src/RoadNetwork.cpp src/Simulation.cpp src/Sorting.cpp -o bin/test_suite.exe
-bin\test_suite.exe
-```
-
-### Verified Test Cases (14/14 Passing):
-1. **Karachi Baseline:** All 44 locations connected and energized.
-2. **Non-Critical Outage:** Line #48 trip accurately isolates Malir.
-3. **Grid Redundancy:** Aga Khan Hospital remains powered via redundant feed after primary failure.
-4. **Critical Facility Isolation:** South City Hospital outage elevates triage priority.
-5. **Multi-Fault Heap Priority:** Binary Max-Heap extracts highest priority work orders first.
-6. **Restoration Verification:** Re-energizing power lines recovers BFS reachability.
-7. **Stack Undo Operation:** Reverses line failures and restores pre-incident state.
-8. **Dijkstra Route Navigation:** Computes optimal travel time along Karachi road corridors.
-9. **Hash Table Collision Handling:** Separate chaining resolves collisions with $O(1)$ average retrieval.
-10. **Doubly Linked List Traversal:** Bidirectional inspection of chronological incident history.
-11. **Circular Queue Wraparound:** Array-based circular queue verifies FIFO order across boundary wrap.
-12. **Array Stack Operations:** Dynamic contiguous LIFO stack executes push, pop, and auto-doubling.
-13. **Manual Sorting & Searching:** Verifies 5 sorting algorithms and binary/linear search.
-14. **Hash Table Node Deletion:** Validates node unlinking in collision chains without orphan creation.
+### Console Menu Highlights (`main.cpp`)
+* `1–5`: View network/locations, simulate power line failure, inspect outages & critical facilities
+* `6–9`: View Max-Heap priority queue, process next repair (Dijkstra + restore), view all fault records
+* `10–11`: Hash Table $O(1)$ lookup for Locations & Faults (`22` displays collision bucket diagnostics)
+* `12`: Sort fault records using any of the 5 manual sorting algorithms
+* `13–15, 23`: View Doubly Linked List history forward/backward, Undo last operation, inspect ArrayStack
+* `16–19`: Run BFS (`CircularQueue`), recursive DFS, connectivity check, manual restoration
+* `24`: Compare Linear Search vs. Binary Search comparison counts by Fault ID
 
 ---
 
-## 9. API Reference
-
-The C++ backend exposes the following RESTful endpoints on port `8081`:
+## 8. REST API Reference
 
 | Method | Endpoint | Description |
-|:---:|:---|:---|
-| `GET` | `/api/health` | Service health status check |
-| `GET` | `/api/network-state` | Full grid state (locations, lines, faults, incident history, stats) |
-| `POST` | `/api/simulate-failure` | Injects line failure (`{"lineId": 5, "severity": 3, "durationMinutes": 60}`) |
-| `POST` | `/api/process-repair` | Dispatches highest priority repair from Max-Heap (`{"faultId": -1}`) |
-| `POST` | `/api/undo` | Pops operation stack and reverses most recent reversible action |
+| :---: | :--- | :--- |
+| `GET` | `/api/health` | Backend liveness check |
+| `GET` | `/api/network-state` | Full serialized state (locations, lines, faults, history, stats) |
+| `GET` | `/api/sort-faults?algo=quick&criterion=priorityScore&asc=false` | Sorts fault records in C++ (`Sorting.cpp`). `algo`: `bubble`, `selection`, `insertion`, `quick`, `merge` (or `1`–`5`). `criterion`: `priorityScore`, `severity`, `population`, `duration`, `faultId`. |
+| `GET` | `/api/search-fault?id=101` | Runs C++ Linear & Binary search (`SearchAlgorithms.h`) and returns match + comparison counts |
+| `POST` | `/api/simulate-failure` | Body: `{"lineId": 48, "severity": 2, "durationMinutes": 45}` |
+| `POST` | `/api/process-repair` | Body: `{"faultId": -1}` (`-1` extracts max from `MaxHeap`) |
+| `POST` | `/api/undo` | Pops `ArrayStack` and reverses the latest reversible operation |
 
 ---
 
-## 10. License
+## 9. Automated Verification Tests
 
-This project was developed for educational and academic demonstration purposes.
+Compile and run the 14-test academic verification suite:
+
+```powershell
+g++ -std=c++17 -O2 -Wall -Iinclude tests/test_suite.cpp src/Graph.cpp src/RoadNetwork.cpp src/Simulation.cpp src/Sorting.cpp -o bin/test_suite.exe
+.\bin\test_suite.exe
+```
+
+**Verified Test Coverage (14/14 Passing):**
+1. Karachi baseline full-grid connectivity (44/44 online)
+2. Radial line failure isolation (Malir Line #48)
+3. Redundant feed resilience (Aga Khan University Hospital dual feed)
+4. Critical hospital isolation & priority elevation (South City Hospital Line #25)
+5. Multi-fault `MaxHeap` extraction order
+6. Post-repair power restoration & connectivity recovery
+7. `ArrayStack` LIFO undo reversal
+8. Dijkstra shortest road route calculation across Karachi arteries
+9. `HashTable` separate-chaining collision handling
+10. `DoublyLinkedList` forward and backward traversal
+11. `CircularQueue` FIFO wraparound behavior
+12. `ArrayStack` LIFO & dynamic resizing
+13. All 5 manual sorting algorithms + Linear & Binary search verification
+14. `HashTable` node deletion inside a collision chain without breaking neighbors
+
+---
+
+## 10. Documentation
+
+* **[HOW_TO_RUN.md](HOW_TO_RUN.md)** — Full setup, troubleshooting, and endpoint examples
+* **[docs/DSA_Explanation.md](docs/DSA_Explanation.md)** — Detailed explanations of the custom data structures and scoring logic
+* **[docs/MANUAL_DSA_IMPLEMENTATIONS.md](docs/MANUAL_DSA_IMPLEMENTATIONS.md)** — Reference manual for manual pointer and memory implementations
+* **[docs/Test_Cases.md](docs/Test_Cases.md)** — Formal verification test matrix
+
+---
+
+## License
+
+Developed for academic and educational demonstration of Data Structures & Algorithms.
